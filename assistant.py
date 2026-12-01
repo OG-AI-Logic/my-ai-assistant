@@ -3,7 +3,9 @@ Run it with:  streamlit run assistant.py
 """
 import os
 from datetime import date
+from pathlib import Path
 
+import numpy as np
 import streamlit as st
 from dotenv import load_dotenv
 from google import genai
@@ -47,6 +49,27 @@ def make_plan(message):
     return reply.parsed
 
 
+# ----- Episode 3: read my notes -----
+def embed(text):
+    result = client.models.embed_content(model="gemini-embedding-001", contents=text)
+    return np.array(result.embeddings[0].values)
+
+
+@st.cache_data
+def load_notes():
+    notes = {file.name: file.read_text() for file in Path("notes").glob("*.md")}
+    vectors = [embed(text) for text in notes.values()]
+    return notes, vectors
+
+
+def with_notes(question):
+    notes, vectors = load_notes()
+    scores = [embed(question) @ vector for vector in vectors]
+    name = list(notes)[int(np.argmax(scores))]
+    note = notes[name]
+    return f"<notes source='{name}'>\n{note}\n</notes>\n\n{question}", name
+
+
 CONFIG = types.GenerateContentConfig(system_instruction=RULES)
 
 # ----- Episode 1: remember the conversation -----
@@ -67,6 +90,8 @@ if question := st.chat_input("Ask me anything"):
             event = make_plan(question)
             answer = f"**{event.what}**  \n📅 {event.date}  ⏰ {event.time}  \n📍 {event.place}  \n👥 {event.who}"
         else:
-            answer = st.session_state.chat.send_message(question).text
+            prompt, source = with_notes(question)
+            answer = st.session_state.chat.send_message(prompt).text
+            answer += f"\n\n*📄 Source: {source}*"
         st.write(answer)
     st.session_state.messages += [("user", question), ("assistant", answer)]
