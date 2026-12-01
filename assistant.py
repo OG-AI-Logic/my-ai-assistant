@@ -12,6 +12,8 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
+from tests import TESTS
+
 # ----- Episode 1: connect to the AI -----
 load_dotenv()
 
@@ -117,3 +119,15 @@ if question := st.chat_input("Ask me anything"):
 st.sidebar.header("⏰ Reminders")
 for item in st.session_state.reminders:
     st.sidebar.write("✅ " + item)
+
+# ----- Episode 5: test it -----
+if st.sidebar.button("Run checks"):
+    passed = 0
+    for question, must_have in TESTS:
+        prompt, source = with_notes(question)
+        fresh_chat = client.chats.create(model=MODEL, config=types.GenerateContentConfig(system_instruction=RULES))
+        answer = fresh_chat.send_message(prompt).text
+        ok = must_have.lower() in answer.lower()
+        passed += ok
+        st.sidebar.write(("✅ " if ok else "❌ ") + question)
+    st.sidebar.metric("Score", f"{passed}/{len(TESTS)}")
