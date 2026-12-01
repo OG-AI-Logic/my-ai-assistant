@@ -70,12 +70,29 @@ def with_notes(question):
     return f"<notes source='{name}'>\n{note}\n</notes>\n\n{question}", name
 
 
-CONFIG = types.GenerateContentConfig(system_instruction=RULES)
+# ----- Episode 4: give it hands (tools) -----
+def set_reminder(task: str, day: str) -> str:
+    """Set a reminder. day must be a date like 2026-12-17."""
+    st.session_state.reminders.append(f"{day}: {task}")
+    st.caption(f"🔧 used set_reminder → {day}: {task}")
+    return "Reminder saved."
+
+
+def save_note(name: str, text: str) -> str:
+    """Save a note in my notes folder. name is one short word."""
+    Path("notes", name + ".md").write_text(text)
+    load_notes.clear()
+    st.caption(f"🔧 used save_note → {name}.md")
+    return "Note saved."
+
+
+CONFIG = types.GenerateContentConfig(system_instruction=RULES, tools=[set_reminder, save_note])
 
 # ----- Episode 1: remember the conversation -----
 if "chat" not in st.session_state:
     st.session_state.chat = client.chats.create(model=MODEL, config=CONFIG)
     st.session_state.messages = []
+    st.session_state.reminders = []
 
 for role, text in st.session_state.messages:
     st.chat_message(role).write(text)
@@ -95,3 +112,8 @@ if question := st.chat_input("Ask me anything"):
             answer += f"\n\n*📄 Source: {source}*"
         st.write(answer)
     st.session_state.messages += [("user", question), ("assistant", answer)]
+
+# ----- Episode 4: the reminders panel -----
+st.sidebar.header("⏰ Reminders")
+for item in st.session_state.reminders:
+    st.sidebar.write("✅ " + item)
