@@ -1,0 +1,5 @@
+.env
+usage.json
+__pycache__/
+.venv/
+versions/
